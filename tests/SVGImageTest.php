@@ -75,18 +75,6 @@ class SVGImageTest extends SapphireTest
         $this->assertSame('SVG image', $svg->getFileType());
     }
 
-    // Until 3.2.0 the viewBox won over width/height; mic's decision (2026-10-22): the attributes
-    // are the rendered size, as in browsers and contao/imagine-svg, which does every resize.
-    // public function testDimensionsComeFromTheViewBox(): void
-    // {
-    //     // viewBox wins over width/height when both are present
-    //     $svg = $this->makeSVG('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120" width="30" height="12"></svg>');
-    //
-    //     $this->assertSame(300, $svg->getWidth());
-    //     $this->assertSame(120, $svg->getHeight());
-    //     $this->assertSame('300x120', $svg->getDimensions());
-    // }
-
     public function testWidthAndHeightAttributesWinOverTheViewBox(): void
     {
         $svg = $this->makeSVG('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" width="300" height="150"><rect width="200" height="100"/></svg>');

@@ -89,7 +89,6 @@ test('an unsanitized SVG already in the store cannot run script when opened', as
     // Served with the policy (draft file, so through PHP: ProtectedFileController).
     const res = await page.request.get(url);
     expect(res.status()).toBe(200);
-    // expect(res.headers()['content-security-policy'] ?? '').toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox");
     // #34: where core sends its own policy (silverstripe/assets 3.2.3+, the same releases that force
     // the download checked below) the module leaves it alone; elsewhere the module's is sent.
     const coreHardened = /^attachment/i.test(res.headers()['content-disposition'] ?? '');
@@ -128,7 +127,6 @@ test('an unsanitized SVG already in the store cannot run script when opened', as
     // In a page outside the console guard: Chromium logs the blocked script as a console error,
     // which is the expected outcome here.
     const doc = await context.newPage();
-    // await doc.goto(url);
     await doc.route(url, (route) => inline(route, false));
     await doc.goto(url);
     expect(await doc.evaluate(() => (window as any).svgbScript ?? null), 'inline <script> blocked').toBeNull();
@@ -136,12 +134,6 @@ test('an unsanitized SVG already in the store cannot run script when opened', as
 
     // Control: the same bytes without the policy DO run, so the check above can fail.
     const control = await context.newPage();
-    // await control.route(url, async (route) => {
-    //     const upstream = await route.fetch();
-    //     const headers = { ...upstream.headers() };
-    //     delete headers['content-security-policy'];
-    //     await route.fulfill({ response: upstream, headers });
-    // });
     await control.route(url, (route) => inline(route, true));
     await control.goto(url);
     await expect.poll(() => control.evaluate(() => (window as any).svgbScript ?? null), { message: 'script runs without the policy' }).toBe(1);

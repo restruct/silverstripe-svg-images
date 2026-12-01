@@ -64,7 +64,6 @@ if (class_exists(PolyOutput::class)) {
                 // and redeclaring it made sake refuse the task outright ("An option named
                 // "verbose" already exists"). The global -v (CLI) / ?verbose=1 (browser, via
                 // HttpRequestInput) sets the output verbosity, read with isVerbose() below.
-                // new InputOption('verbose', 'v', InputOption::VALUE_NONE, 'Show detailed output for each file'),
             ];
         }
 

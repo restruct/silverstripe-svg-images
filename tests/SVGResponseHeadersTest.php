@@ -69,9 +69,6 @@ class SVGResponseHeadersTest extends SapphireTest
         $response = $store->getResponseFor($store->getFileID($svg->getFilename(), $svg->getHash()));
 
         $this->assertSame(200, $response->getStatusCode(), 'premise: the admin is served the draft file');
-        // foreach ($this->expectedHeaders() as $header => $value) {
-        //     $this->assertSame($value, $response->getHeader($header), $header);
-        // }
         $core = FlysystemAssetStore::config()->get('file_response_headers')['Content-Security-Policy'] ?? null;
         $expected = $core !== null && str_contains($core, 'sandbox')
             ? $core
@@ -115,7 +112,6 @@ class SVGResponseHeadersTest extends SapphireTest
         $response = $store->getResponseFor($store->getFileID($png->getFilename(), $png->getHash()));
 
         $this->assertSame(200, $response->getStatusCode());
-        // $this->assertNull($response->getHeader('Content-Security-Policy'));
         $coreHeaders = FlysystemAssetStore::config()->get('file_response_headers') ?? [];
         $this->assertSame(
             $coreHeaders['Content-Security-Policy'] ?? null,

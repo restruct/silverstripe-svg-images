@@ -105,11 +105,6 @@ class SVGImage extends Image
         // runs. The check that used to be here could never fire anyway: it required
         // $this->exists(), which is false for any record not yet in the database - i.e. exactly
         // the first write it was meant for - so no upload was ever sanitized.
-        //
-        // // Only sanitize on first write (new upload) and if enabled
-        // if (!$this->isInDB() && $this->IsSVG() && static::config()->get('sanitize_on_upload')) {
-        //     $this->sanitizeSVG();
-        // }
         parent::onBeforeWrite();
     }
 
@@ -390,9 +385,6 @@ class SVGImage extends Image
      */
     public function getDimensions($dim = "string")
     {
-        // if (!static::is_svg_extension($this->getExtension()) || !$this->exists()) {
-        //     return parent::getDimensions($dim);
-        // }
         # Image has no getDimensions() to defer to (not on Silverstripe 5 or 6), so the old
         # parent:: call was a fatal BadMethodCallException for a record whose file is missing
         if (!$this->exists()) {
@@ -415,7 +407,6 @@ class SVGImage extends Image
         }
 
         $doc = new DOMDocument();
-        // @$doc->loadXML($content); // Suppress warnings for malformed SVGs
         # Collect libxml's errors instead of printing them (a broken file must not break the page),
         # so the first one can go into the log below
         $previous = libxml_use_internal_errors(true);
@@ -445,8 +436,6 @@ class SVGImage extends Image
             $vbox = preg_split('/[\s,]+/', $root->getAttribute('viewBox'));
             # viewBox is "min-x min-y width height": the last two ARE the size, the first two
             # only move the origin, so they must not be subtracted
-            // $width = (float)$vbox[2] - (float)$vbox[0];
-            // $height = (float)$vbox[3] - (float)$vbox[1];
             $width = (float)($vbox[2] ?? 0);
             $height = (float)($vbox[3] ?? 0);
         } elseif ($root->hasAttribute('width')) {
@@ -694,7 +683,6 @@ class SVGImage extends Image
                     "UPDATE \"{$table}\" SET \"ClassName\" = ? WHERE \"Name\" LIKE '%.svg' AND (\"ClassName\" IS NULL OR \"ClassName\" = '' OR \"ClassName\" != ?)",
                     [$svgClassName, $svgClassName]
                 );
-                // DB::alteration_message("Migrated {$count} SVG file(s) to {$svgClassName} in {$table}", 'changed');
             }
             if ($count > 0) {
                 # Reported by the caller: dev/build and the task word it differently

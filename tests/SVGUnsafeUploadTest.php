@@ -312,7 +312,6 @@ class SVGUnsafeUploadTest extends SapphireTest
         $xhtmlRoot = '<html xmlns="http://www.w3.org/1999/xhtml"><body><script>alert(1)</script></body></html>';
         $prefixedRoot = '<s:svg xmlns:s="http://www.w3.org/2000/svg" width="10" height="10"><s:script>alert(1)</s:script></s:svg>';
 
-        // $this->assertRefused($selfUse, 'self-use.svg');
         $this->assertSelfUseIsRefusedOrCleaned($selfUse);
         $this->assertRefused($xhtmlRoot, 'xhtml-root.svg');
         $this->assertRefused($prefixedRoot, 'prefixed-root.svg');
