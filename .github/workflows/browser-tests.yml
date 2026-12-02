@@ -149,16 +149,31 @@ jobs:
             ],
             "minimum-stability": "dev",
             "prefer-stable": true,
-            "config": {
-              "allow-plugins": true,
-              "audit": { "block-insecure": false },
-              "policy": { "advisories": { "block": false } }
-            },
+            "config": { "allow-plugins": true },
             "extra": { "resources-dir": "_resources" }
           }
           JSON
-          # block-insecure/advisories off: released SS4/SS5 cms versions sit under an advisory,
-          # and this throwaway host is never deployed.
+          # Formerly block-insecure/advisories off: released SS4/SS5 cms versions sit under an
+          # advisory, and this throwaway host is never deployed. No longer: Composer's advisory
+          # blocking stays ON for every major (standing rule, also for a throwaway host).
+          # SS5: Packagist's advisories block cms 5.4 and its dependencies, so the SS5 host uses the
+          # restruct SS5 security forks (patched -pN tags) and the advisory feed that matches them,
+          # in this order after the module's path repository: forks, feed, Packagist without the
+          # forked names, no default Packagist. The block is the one in the README of
+          # restruct/ss5-advisories ("Use it in a project"); keep the two in step. SS6 needs none
+          # of this (CMS 6 carries the fixes upstream).
+          if [ "${{ matrix.major }}" = "5" ]; then
+            jq '.repositories += (
+                  [ "framework", "versioned", "assets", "userforms", "mfa" ] as $forks
+                  | [ $forks[] | { type: "vcs", url: "https://github.com/restruct/silverstripe-\(.)", only: ["silverstripe/\(.)"] } ]
+                  + [ { type: "composer", url: "https://restruct.github.io/ss5-advisories" },
+                      { type: "composer", url: "https://repo.packagist.org",
+                        exclude: ([ $forks[] | "silverstripe/\(.)" ] + ["silverstripe/cms"]) },
+                      { "packagist.org": false } ]
+                )' app-host/composer.json > app-host/composer.tmp
+            mv app-host/composer.tmp app-host/composer.json
+            echo "SS5: restruct security forks + ss5-advisories feed added"
+          fi
           # Hook: SS<n>_EXTRA_REQUIRE from targets.sh (e.g. an editor module the fixtures need).
           . module/tests/browser/targets.sh
           extra_var="SS${{ matrix.major }}_EXTRA_REQUIRE"
