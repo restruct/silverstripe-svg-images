@@ -109,11 +109,15 @@ jobs:
           # advisory feed that matches them, in this order after the module's path repository: forks,
           # feed, Packagist without the forked names, no default Packagist. The block is the one in
           # the README of restruct/ss5-advisories ("Use it in a project"); keep the two in step.
+          # no-api: Composer reads the forks with git instead of the GitHub API. Through the API it makes
+          # two requests per tag (some 2,800 for the five forks), which exceeds the hourly limit of the
+          # workflow token once two SS5 legs run at the same time and fails as "Could not authenticate
+          # against github.com". The README block of restruct/ss5-advisories does not have this key.
           # SS6 needs none of this (CMS 6 carries the fixes upstream).
           if [ "${{ matrix.silverstripe }}" = "5" ]; then
             jq '.repositories += (
                   [ "framework", "versioned", "assets", "userforms", "mfa" ] as $forks
-                  | [ $forks[] | { type: "vcs", url: "https://github.com/restruct/silverstripe-\(.)", only: ["silverstripe/\(.)"] } ]
+                  | [ $forks[] | { type: "vcs", url: "https://github.com/restruct/silverstripe-\(.)", only: ["silverstripe/\(.)"], "no-api": true } ]
                   + [ { type: "composer", url: "https://restruct.github.io/ss5-advisories" },
                       { type: "composer", url: "https://repo.packagist.org",
                         exclude: ([ $forks[] | "silverstripe/\(.)" ] + ["silverstripe/cms"]) },
