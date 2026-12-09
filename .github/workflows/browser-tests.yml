@@ -11,7 +11,10 @@
 #
 # Optional hooks in targets.sh, honoured exactly as the local runner (tools/browser/lib.sh) does:
 #   SS<n>_EXTRA_REQUIRE  whitespace-separated vendor/pkg:constraint, added to the host's require
-#   BROWSER_ENV          newline-separated KEY=VALUE (test values only), written to $GITHUB_ENV
+#   SS<n>_EXTRA_REPOS    whitespace-separated vendor/pkg=<VCS repo URL>: a fork that replaces a
+#                        package, inserted right after the module's path repository and excluded
+#                        from that major's Packagist entry
+#   BROWSER_ENV         newline-separated KEY=VALUE (test values only), written to $GITHUB_ENV
 #   tests/browser/fixtures/_config/*.yml  copied to the host's app/_config/browser-fixtures/
 name: Browser tests
 
@@ -162,10 +165,15 @@ jobs:
           # forked names, no default Packagist. The block is the one in the README of
           # restruct/ss5-advisories ("Use it in a project"); keep the two in step. SS6 needs none
           # of this (CMS 6 carries the fixes upstream).
+          # no-api: Composer reads the forks with git instead of the GitHub API. Through the API it
+          # makes two requests per tag (some 2,800 for the five forks), which exceeds the hourly
+          # limit of the workflow token once SS5 legs run in parallel and fails as "Could not
+          # authenticate against github.com"; with git it makes none. The README block of
+          # restruct/ss5-advisories does not have this key.
           if [ "${{ matrix.major }}" = "5" ]; then
             jq '.repositories += (
                   [ "framework", "versioned", "assets", "userforms", "mfa" ] as $forks
-                  | [ $forks[] | { type: "vcs", url: "https://github.com/restruct/silverstripe-\(.)", only: ["silverstripe/\(.)"] } ]
+                  | [ $forks[] | { type: "vcs", url: "https://github.com/restruct/silverstripe-\(.)", only: ["silverstripe/\(.)"], "no-api": true } ]
                   + [ { type: "composer", url: "https://restruct.github.io/ss5-advisories" },
                       { type: "composer", url: "https://repo.packagist.org",
                         exclude: ([ $forks[] | "silverstripe/\(.)" ] + ["silverstripe/cms"]) },
@@ -174,8 +182,26 @@ jobs:
             mv app-host/composer.tmp app-host/composer.json
             echo "SS5: restruct security forks + ss5-advisories feed added"
           fi
-          # Hook: SS<n>_EXTRA_REQUIRE from targets.sh (e.g. an editor module the fixtures need).
           . module/tests/browser/targets.sh
+          # Hook: SS<n>_EXTRA_REPOS from targets.sh (e.g. a restruct fork of a dependency whose
+          # upstream releases are all under an advisory). Each vendor/pkg=URL becomes a VCS
+          # repository right after the module's path repository, so it wins over every repository
+          # below it, and the package is excluded from any Packagist entry that has an exclude list
+          # (the SS5 one above); on a major with the default Packagist the position alone is enough.
+          repos_var="SS${{ matrix.major }}_EXTRA_REPOS"
+          for r in ${!repos_var:-}; do
+            case "$r" in
+              */*=https://*) ;;
+              *) echo "::error::$repos_var entry '$r' is not vendor/package=https://repo-url"; exit 1 ;;
+            esac
+            jq --arg n "${r%%=*}" --arg u "${r#*=}" '.repositories |= (
+                  [ .[0], { type: "vcs", url: $u, only: [$n], "no-api": true } ]
+                  + [ .[1:][] | if .exclude then .exclude += [$n] else . end ]
+                )' app-host/composer.json > app-host/composer.tmp
+            mv app-host/composer.tmp app-host/composer.json
+            echo "extra repository: ${r%%=*} from ${r#*=}"
+          done
+          # Hook: SS<n>_EXTRA_REQUIRE from targets.sh (e.g. an editor module the fixtures need).
           extra_var="SS${{ matrix.major }}_EXTRA_REQUIRE"
           for r in ${!extra_var:-}; do
             case "$r" in
