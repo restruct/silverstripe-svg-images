@@ -103,8 +103,25 @@ jobs:
           # Silverstripe 5 is in security-fixes-only until its April 2027 EOL, and every release
           # of silverstripe/cms 5 is covered by advisory PKSA-pjvm-vnw2-n3m2 (range <6.2.1), which
           # will not be patched there. Composer therefore refuses to install it under the default
-          # policy. Blocking is disabled HERE ONLY, in a throwaway CI host project.
-          composer config policy.advisories.block false
+          # policy. Formerly blocking was disabled here, in a throwaway CI host project.
+          # No longer: Composer's advisory blocking stays ON (standing rule, also for a throwaway
+          # host). The SS5 legs instead use the restruct SS5 security forks (patched -pN tags) and the
+          # advisory feed that matches them, in this order after the module's path repository: forks,
+          # feed, Packagist without the forked names, no default Packagist. The block is the one in
+          # the README of restruct/ss5-advisories ("Use it in a project"); keep the two in step.
+          # SS6 needs none of this (CMS 6 carries the fixes upstream).
+          if [ "${{ matrix.silverstripe }}" = "5" ]; then
+            jq '.repositories += (
+                  [ "framework", "versioned", "assets", "userforms", "mfa" ] as $forks
+                  | [ $forks[] | { type: "vcs", url: "https://github.com/restruct/silverstripe-\(.)", only: ["silverstripe/\(.)"] } ]
+                  + [ { type: "composer", url: "https://restruct.github.io/ss5-advisories" },
+                      { type: "composer", url: "https://repo.packagist.org",
+                        exclude: ([ $forks[] | "silverstripe/\(.)" ] + ["silverstripe/cms"]) },
+                      { "packagist.org": false } ]
+                )' composer.json > composer.tmp
+            mv composer.tmp composer.json
+            echo "SS5: restruct security forks + ss5-advisories feed added"
+          fi
           composer update --no-interaction --no-progress
 
       - name: Configure the test suite
