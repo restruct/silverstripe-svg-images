@@ -34,6 +34,12 @@ jobs:
             php: '8.4'
             recipe: '^6'
             testing: '^4'
+          # The constraint is ^8.1 with no upper bound, so the newest PHP a site runs (8.5)
+          # is tested too, on SS6 (the SS5 legs stop at 8.3).
+          - silverstripe: '6'
+            php: '8.5'
+            recipe: '^6'
+            testing: '^4'
 
     services:
       database:
@@ -151,6 +157,14 @@ jobs:
               </testsuites>
           </phpunit>
           XML
+          # failOnDeprecation makes a PHP deprecation (E_DEPRECATED) a red run instead of a "D" in
+          # the progress line that nobody reads; added for the PHP 8.5 leg, where imagedestroy() is
+          # deprecated. The attribute exists from PHPUnit 10, so only the SS6 legs (PHPUnit 11) get
+          # it; PHPUnit 9 on the SS5 legs does not know it, and those legs stop at PHP 8.3 anyway.
+          if [ "${{ matrix.silverstripe }}" = "6" ]; then
+            sed -i 's/failOnSkipped="true">/failOnSkipped="true" failOnDeprecation="true">/' phpunit.xml
+            grep -q 'failOnDeprecation="true"' phpunit.xml
+          fi
 
       - name: Add a consumer-shape database test
         # Guards a class of bug a module's own suite structurally cannot catch: an unbuildable
@@ -290,7 +304,8 @@ jobs:
       fail-fast: false
       matrix:
         # The floor and the ceiling of the module's declared php constraint, as exercised above.
-        php: ['8.1', '8.3', '8.4']
+        # 8.5 added: ^8.1 has no upper bound and a live site runs 8.5.
+        php: ['8.1', '8.3', '8.4', '8.5']
     steps:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
