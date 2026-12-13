@@ -430,7 +430,8 @@ SVG;
         ob_start();
         imagepng($img);
         $content = ob_get_clean();
-        imagedestroy($img);
+        # imagedestroy() is a no-op since PHP 8.0 (a GdImage object is freed when it goes out of scope) and deprecated in PHP 8.5.
+        // imagedestroy($img);
 
         return $content;
     }
