@@ -16,6 +16,8 @@
 #                        from that major's Packagist entry
 #   BROWSER_ENV         newline-separated KEY=VALUE (test values only), written to $GITHUB_ENV
 #   tests/browser/fixtures/_config/*.yml  copied to the host's app/_config/browser-fixtures/
+# A target ss<n>-<variant> (e.g. ss6-xd) is a second host on major <n> with its own SS<n>_<VARIANT>_*
+# variables, for packages that cannot share a host with the default target's.
 name: Browser tests
 
 on:
@@ -52,17 +54,31 @@ jobs:
           . tests/browser/targets.sh
           matrix='[]'
           for t in $BROWSER_TARGETS; do
-            major="${t#ss}"
-            ref_var="SS${major}_SRC_REF"; recipe_var="SS${major}_RECIPE"
-            php_var="SS${major}_PHP"; port_var="SS${major}_PORT"
+            # A target is ss<n>, or ss<n>-<variant> for a second host on that major (other
+            # packages); its variables start with SS<n>_ or SS<n>_<VARIANT>_ (ss6-xd: SS6_XD_RECIPE).
+            # Same rule as target_major/target_vars in the local runner's lib.sh.
+            major="${t#ss}"; major="${major%%-*}"
+            case "$t" in
+              ss*) ;;
+              *) echo "::error::target '$t' is not ss<n> or ss<n>-<variant>"; exit 1 ;;
+            esac
+            case "$major" in
+              ''|*[!0-9]*) echo "::error::target '$t' is not ss<n> or ss<n>-<variant>"; exit 1 ;;
+            esac
+            case "$t" in
+              *-|ss"$major"-*[!a-z0-9]*) echo "::error::target '$t': the variant is lowercase letters and digits"; exit 1 ;;
+            esac
+            vars="SS$(printf '%s' "${t#ss}" | tr 'a-z-' 'A-Z_')"
+            ref_var="${vars}_SRC_REF"; recipe_var="${vars}_RECIPE"
+            php_var="${vars}_PHP"; port_var="${vars}_PORT"
             # A non-empty ref means another branch serves this major: not ours to test.
             if [ -n "${!ref_var:-}" ]; then
               echo "skip $t: served by ${!ref_var}"
               continue
             fi
-            matrix="$(jq -c --arg t "$t" --arg m "$major" --arg r "${!recipe_var}" \
+            matrix="$(jq -c --arg t "$t" --arg m "$major" --arg v "$vars" --arg r "${!recipe_var}" \
               --arg p "${!php_var}" --arg port "${!port_var}" \
-              '. + [{target: $t, major: $m, recipe: $r, php: $p, port: $port}]' <<<"$matrix")"
+              '. + [{target: $t, major: $m, vars: $v, recipe: $r, php: $p, port: $port}]' <<<"$matrix")"
           done
           echo "targets: $matrix"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
@@ -188,7 +204,7 @@ jobs:
           # repository right after the module's path repository, so it wins over every repository
           # below it, and the package is excluded from any Packagist entry that has an exclude list
           # (the SS5 one above); on a major with the default Packagist the position alone is enough.
-          repos_var="SS${{ matrix.major }}_EXTRA_REPOS"
+          repos_var="${{ matrix.vars }}_EXTRA_REPOS"
           for r in ${!repos_var:-}; do
             case "$r" in
               */*=https://*) ;;
@@ -202,7 +218,7 @@ jobs:
             echo "extra repository: ${r%%=*} from ${r#*=}"
           done
           # Hook: SS<n>_EXTRA_REQUIRE from targets.sh (e.g. an editor module the fixtures need).
-          extra_var="SS${{ matrix.major }}_EXTRA_REQUIRE"
+          extra_var="${{ matrix.vars }}_EXTRA_REQUIRE"
           for r in ${!extra_var:-}; do
             case "$r" in
               */*:*) ;;
