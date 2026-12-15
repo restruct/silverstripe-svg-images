@@ -395,13 +395,50 @@ or empty ClassName).
 
 ### SVGs stored before the upgrade
 
-The module does not re-sanitize files that are already in the asset store, and does not touch
-files that are already published. Up to 3.0.0 a file the sanitizer could not parse was stored as
-uploaded, and before 3.0.0 nothing was sanitized at all (see [UPGRADING.md](UPGRADING.md)). The
-headers above protect those files when opened directly, where they are sent. If untrusted users
-could upload SVGs, find them and replace or re-upload them. This lists every SVG, on either stage,
-whose stored bytes are not what the sanitizer would store (read-only; run it in a dev task, a
-`sake` script or a test console):
+Uploads and replaced files are sanitized when they are written; files already in the asset store
+are sanitized by a task, `SanitizeStoredSVGsTask`, not by upgrading. Up to 3.0.0 a file the
+sanitizer could not parse was stored as uploaded, and before 3.0.0 nothing was sanitized at all
+(see [UPGRADING.md](UPGRADING.md)). The headers above protect those files when opened directly,
+where they are sent, until the task has run.
+
+```bash
+# Silverstripe 6
+vendor/bin/sake tasks:SanitizeStoredSVGsTask                                  # dry run: lists them
+vendor/bin/sake tasks:SanitizeStoredSVGsTask --confirm                        # sanitize
+vendor/bin/sake tasks:SanitizeStoredSVGsTask --confirm --unpublish-refused    # and unpublish refused ones
+vendor/bin/sake tasks:SanitizeStoredSVGsTask -v                               # also list clean files
+
+# Silverstripe 5
+vendor/bin/sake dev/tasks/SanitizeStoredSVGsTask
+vendor/bin/sake dev/tasks/SanitizeStoredSVGsTask confirm=1
+vendor/bin/sake dev/tasks/SanitizeStoredSVGsTask confirm=1 unpublish-refused=1
+```
+
+It checks every File record whose name ends in `.svg` (any class, any case), draft and published
+version, with the sanitizer only (nothing is rendered or rasterised):
+
+- **Dry run** (the default): lists what would be sanitized and what the sanitizer refuses, with
+  the reason. Nothing is written.
+- **`--confirm`**: writes the sanitized content back to the draft, as replacing the file in the
+  CMS would, and publishes it again only when it was published with no pending draft changes, so
+  draft stays draft and published stays published. A published file whose draft has unpublished
+  changes is not republished (that would publish those changes too): its draft is sanitized, and
+  its published version is listed as needing attention; review and publish (or replace) it.
+- **Refused files** (see [Sanitized on upload](#sanitized-on-upload)) are listed and left alone.
+  With `--unpublish-refused`, only together with `--confirm`, a refused file that is published is
+  unpublished; its draft is kept for an editor to replace. Nothing is ever deleted.
+  `--unpublish-refused` without `--confirm` does nothing and says so.
+- **Versioned files:** the sanitized content is a new version. The unsanitized bytes are then
+  handled by core as for any replaced file: deleted from the store, or kept in the protected store
+  with `File.keep_archived_assets: true`. The older versions stay in the history; rolling back to
+  one whose bytes were deleted gives a record without a file, and a rollback to kept bytes is
+  sanitized again when it is written, like any content change.
+- Works through the records in chunks (`SanitizeStoredSVGsTask.chunk_size`, default 100), is
+  idempotent (a second run finds nothing to do), prints the counts, and on `--confirm` also logs
+  them (info).
+
+The same check by hand: this lists every SVG, on either stage, whose stored bytes are not what the
+sanitizer would store (read-only; run it in a dev task, a `sake` script or a test console):
 
 ```php
 use Restruct\Silverstripe\SVG\SVGImage;
@@ -419,7 +456,7 @@ foreach ([Versioned::DRAFT, Versioned::LIVE] as $stage) {
 }
 ```
 
-To fix one, replace the file in the CMS (or re-upload it) and publish: the new upload is
+To fix one by hand, replace the file in the CMS (or re-upload it) and publish: the new upload is
 sanitized, or refused with a reason.
 
 ### Development tools

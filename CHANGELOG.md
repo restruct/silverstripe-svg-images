@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.3.0 (unreleased)
+
+### Added
+
+- **`SanitizeStoredSVGsTask`: sanitize SVGs already in the asset store** (#20). Before 3.0
+  nothing was sanitized on upload, and up to 3.0.0 a file the sanitizer could not parse was stored
+  as uploaded; 3.0+ only sanitizes new and replaced files. `sake tasks:SanitizeStoredSVGsTask`
+  (Silverstripe 6) or `sake dev/tasks/SanitizeStoredSVGsTask` (Silverstripe 5) is a dry run that
+  lists what would be sanitized and what the sanitizer refuses. `--confirm` / `confirm=1` writes
+  the sanitized content back and republishes only files that were published with no pending
+  draft changes, so draft/live state stays as it was. Refused files are left alone, unless
+  `--unpublish-refused` / `unpublish-refused=1` is given together with confirm: published ones
+  are then unpublished, never deleted. Chunked (`chunk_size`), idempotent, counts printed and
+  logged. Only the sanitizer reads the markup. README: "SVGs stored before the upgrade".
+
 ## 3.2.4 (2026-12-13)
 
 ### Fixed
