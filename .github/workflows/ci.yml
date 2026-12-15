@@ -236,11 +236,16 @@ jobs:
             vendor/bin/sake dev/build flush=1
             vendor/bin/sake dev/tasks | grep -q ClearSVGVariantsTask
             vendor/bin/sake dev/tasks | grep -q MigrateSVGImagesTask
+            vendor/bin/sake dev/tasks | grep -q SanitizeStoredSVGsTask
+            # Runs the sanitize task (dry run) through sake itself
+            vendor/bin/sake dev/tasks/SanitizeStoredSVGsTask
           else
             vendor/bin/sake db:build --flush
             # Runs the task (dry run) through sake itself: catches a console-definition clash
             vendor/bin/sake tasks:ClearSVGVariantsTask -v
             vendor/bin/sake tasks:MigrateSVGImagesTask
+            vendor/bin/sake tasks:SanitizeStoredSVGsTask -v
+            vendor/bin/sake tasks:SanitizeStoredSVGsTask --unpublish-refused
           fi
 
   phpstan:

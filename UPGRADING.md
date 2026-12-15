@@ -15,8 +15,10 @@ config keys and their defaults are the same as in 1.4.1 and 2.1.0.
 ### Check your existing SVGs (both lines)
 
 Sanitization never ran before 3.0, although it was on by default. 3.0 sanitizes every SVG that is
-uploaded or replaced from now on, but **does not touch SVGs already in the asset store**. If
-untrusted users could upload SVGs, review those files or re-upload them.
+uploaded or replaced from now on, but **does not touch SVGs already in the asset store** on its
+own. If untrusted users could upload SVGs, run `SanitizeStoredSVGsTask` (3.3+; a dry run first),
+which sanitizes them and lists what the sanitizer refuses; see the README, "SVGs stored before the
+upgrade". Before 3.3, review those files or re-upload them.
 
 ### Behaviour you may notice
 
